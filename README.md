@@ -30,14 +30,12 @@ npm run typecheck
 npm run build
 ```
 
-La compilation statique écrit le site dans `out/`. La configuration Cloudflare est dans `wrangler.jsonc`.
+La compilation statique écrit le site dans `out/`. La configuration Pages est dans `wrangler.jsonc`.
 
-Pour publier avec Wrangler :
+Pour activer les déploiements automatiques :
 
-```bash
-npx wrangler login
-npx wrangler pages project create cv-match-ai
-npx wrangler pages deploy out
-```
+1. Pousse la branche `main` vers un dépôt GitHub ou GitLab.
+2. Dans Cloudflare, ouvre **Workers & Pages**, choisis **Create application**, puis **Pages** et **Connect to Git**.
+3. Sélectionne le dépôt CVmatch et configure `npm run build` comme commande de build, `out` comme dossier de sortie, et `main` comme branche de production.
 
-Le premier déploiement nécessite un compte Cloudflare connecté. Le site sera servi sur `cv-match-ai.pages.dev` si ce nom est disponible. La comparaison des CV se fait côté navigateur : aucune variable d’environnement ni service de génération de texte n’est nécessaire.
+Cloudflare publiera ensuite chaque mise à jour poussée sur `main`. La comparaison des CV se fait côté navigateur : aucune variable d’environnement ni service de génération de texte n’est nécessaire.
