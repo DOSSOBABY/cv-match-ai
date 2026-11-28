@@ -16,7 +16,7 @@ const skillCatalog: { label: string; aliases: string[] }[] = [
   { label: 'Suite Microsoft Office', aliases: ['microsoft office', 'microsoft 365', 'powerpoint', 'word'] },
   { label: 'SQL', aliases: ['sql', 'postgresql', 'mysql'] },
   { label: 'Python', aliases: ['python'] },
-  { label: 'JavaScript', aliases: ['javascript', 'typescript'] },
+  { label: 'JavaScript', aliases: ['javascript', 'js'] },  { label: 'TypeScript', aliases: ['typescript', 'type script'] },
   { label: 'React', aliases: ['react', 'reactjs'] },
   { label: 'Développement web', aliases: ['developpement web', 'html', 'css', 'front end', 'frontend', 'back end', 'backend'] },
   { label: 'Marketing digital', aliases: ['marketing digital', 'marketing numerique', 'seo', 'referencement naturel', 'sea', 'reseaux sociaux'] },
