@@ -1,9 +1,11 @@
 'use client';
 
-import { ChangeEvent, useState } from 'react';
+import { ChangeEvent, useEffect, useState } from 'react';
 import { ArrowUpRight, Check, FileText, LockKeyhole, ScanSearch, Upload, X } from 'lucide-react';
 
-type Analysis = { score: number; matched: string[]; missing: string[]; total: number };
+type Adaptation = { title: string; detail: string; quote?: string; kind: 'highlight' | 'verify' };
+type Analysis = { score: number; matched: string[]; missing: string[]; total: number; adaptations: Adaptation[] };
+type AdaptedResume = { title: string; relevant: string[]; other: string[]; matched: string[]; method: string };
 
 const skillCatalog: { label: string; aliases: string[] }[] = [
   { label: 'Gestion de projet', aliases: ['gestion de projet', 'project management', 'pilotage de projet', 'conduite de projet'] },
@@ -65,7 +67,25 @@ function analyzeTexts(resume: string, posting: string): Analysis {
     return skill ? skill.aliases.some((alias) => hasTerm(resume, alias)) : hasTerm(resume, term);
   });
   const missing = requirements.filter((term) => !matched.includes(term));
-  return { score: requirements.length ? Math.round((matched.length / requirements.length) * 100) : 0, matched, missing, total: requirements.length };
+  const sentences = resume.split(/(?<=[.!?])\s+|\n+/).map((sentence) => sentence.trim()).filter(Boolean);
+  const adaptations: Adaptation[] = [
+    ...matched.slice(0, 5).map((term) => {
+      const skill = skillCatalog.find((entry) => entry.label === term);
+      const quote = sentences.find((sentence) => skill ? skill.aliases.some((alias) => hasTerm(sentence, alias)) : hasTerm(sentence, term));
+      return {
+        title: `Fais ressortir ${term}`,
+        detail: 'Garde cette expérience et place-la près du haut du CV ou dans la rubrique la plus pertinente pour ce poste.',
+        quote: quote ? quote.slice(0, 260) : undefined,
+        kind: 'highlight' as const,
+      };
+    }),
+    ...missing.slice(0, 5).map((term) => ({
+      title: `Vérifie ${term} avant de l’ajouter`,
+      detail: `Ce critère n’apparaît pas dans le texte fourni. S’il correspond réellement à ton expérience, ajoute un exemple concret et vérifiable. Sinon, ne l’ajoute pas.`,
+      kind: 'verify' as const,
+    })),
+  ];
+  return { score: requirements.length ? Math.round((matched.length / requirements.length) * 100) : 0, matched, missing, total: requirements.length, adaptations };
 }
 
 async function extractResumeText(file: File) {
@@ -108,6 +128,82 @@ export default function Home() {
   const [error, setError] = useState('');
   const [fileStatus, setFileStatus] = useState('');
   const [readingFile, setReadingFile] = useState(false);
+  const [serviceReady, setServiceReady] = useState(false);
+  const [priceLabel, setPriceLabel] = useState('4,99 €');
+  const [consent, setConsent] = useState(false);
+  const [delivering, setDelivering] = useState(false);
+  const [deliveryError, setDeliveryError] = useState('');
+  const [adaptedResume, setAdaptedResume] = useState<AdaptedResume | null>(null);
+
+  useEffect(() => {
+    fetch('/api/config').then((response) => response.json()).then((config: { ready?: boolean; amount?: number; currency?: string }) => {
+      setServiceReady(Boolean(config.ready));
+      if (Number.isFinite(config.amount) && config.currency === 'EUR') {
+        setPriceLabel(new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR' }).format((config.amount || 0) / 100));
+      }
+    }).catch(() => setServiceReady(false));
+
+    const params = new URLSearchParams(window.location.search);
+    const sessionId = params.get('session_id');
+    const orderId = params.get('order_id');
+    if (params.get('payment') === 'success' && sessionId && orderId) {
+      setDelivering(true);
+      try {
+        const saved = JSON.parse(localStorage.getItem('cvmatch-pending:' + orderId) || 'null') as { resume?: string; job?: string } | null;
+        if (!saved?.resume || !saved.job) throw new Error('Les textes nécessaires ne sont plus présents dans ce navigateur. Recharge la page sur l’appareil utilisé pour préparer le paiement.');
+        fetch('/api/generate', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ session_id: sessionId, order_id: orderId, resume: saved.resume, job: saved.job }),
+        }).then(async (response) => {
+          const body = await response.json();
+          if (!response.ok) throw new Error(body.error || 'Le document n’a pas pu être préparé.');
+          setAdaptedResume(body as AdaptedResume);
+          localStorage.removeItem('cvmatch-pending:' + orderId);
+          window.history.replaceState({}, '', window.location.pathname + window.location.hash);
+          window.setTimeout(() => document.getElementById('delivery-result')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 80);
+        }).catch((cause: unknown) => setDeliveryError(cause instanceof Error ? cause.message : 'Le document n’a pas pu être préparé.'))
+          .finally(() => setDelivering(false));
+      } catch (cause) {
+        setDeliveryError(cause instanceof Error ? cause.message : 'Session introuvable.');
+        setDelivering(false);
+      }
+    } else if (params.get('payment') === 'cancelled') {
+      setDeliveryError('Paiement annulé. Tu peux reprendre quand tu veux.');
+      if (orderId) localStorage.removeItem('cvmatch-pending:' + orderId);
+      window.history.replaceState({}, '', window.location.pathname + window.location.hash);
+    }
+  }, []);
+
+  async function startCheckout() {
+    setDeliveryError('');
+    if (!consent || !resumeText || !jobText) return;
+    setDelivering(true);
+    try {
+      const response = await fetch('/api/checkout', { method: 'POST' });
+      const body = await response.json();
+      if (!response.ok || !body.url) throw new Error(body.error || 'Paiement indisponible pour le moment.');
+      localStorage.setItem('cvmatch-pending:' + body.order_id, JSON.stringify({ resume: resumeText, job: jobText }));
+      window.location.assign(body.url);
+    } catch (cause) {
+      setDeliveryError(cause instanceof Error ? cause.message : 'Paiement indisponible pour le moment.');
+      setDelivering(false);
+    }
+  }
+
+  function downloadAdaptedResume() {
+    if (!adaptedResume) return;
+    const escapeHtml = (text: string) => text.replace(/[&<>"']/g, (character) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character] || character);
+    const makeSection = (heading: string, paragraphs: string[]) => paragraphs.length ? `<h2>${heading}</h2>${paragraphs.map((item) => `<p>${escapeHtml(item)}</p>`).join('')}` : '';
+    const documentHtml = `<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>${adaptedResume.title}</title><style>body{max-width:760px;margin:48px auto;padding:0 28px;color:#202a2d;font:15px/1.6 Arial,sans-serif}h1{border-bottom:2px solid #253538;padding-bottom:14px}h2{margin-top:30px;color:#34494b;font-size:18px}p{white-space:pre-wrap;margin:8px 0}@media print{body{margin:18mm auto}}</style></head><body><h1>${adaptedResume.title}</h1><p>Réorganisé selon les critères de l’offre, à relire avant envoi.</p>${makeSection('Expériences et compétences à faire ressortir', adaptedResume.relevant)}${makeSection('Autres éléments de ton CV', adaptedResume.other)}<hr><small>${escapeHtml(adaptedResume.method)}</small></body></html>`;
+    const file = new Blob([documentHtml], { type: 'text/html;charset=utf-8' });
+    const url = URL.createObjectURL(file);
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = 'CV-adapte.html';
+    anchor.click();
+    URL.revokeObjectURL(url);
+  }
 
   async function handleFileChange(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
@@ -201,7 +297,7 @@ export default function Home() {
               <p className="section-index">01 / importer</p>
               <h2>Deux textes suffisent pour commencer.</h2>
               <p>Importe un CV lisible ou colle son texte. Ajoute ensuite l’offre complète pour comparer leurs critères.</p>
-              <div className="privacy-note"><LockKeyhole size={15} /><span>Le traitement se fait dans ce navigateur. Les documents ne sont ni envoyés ni enregistrés.</span></div>
+              <div className="privacy-note"><LockKeyhole size={15} /><span>La comparaison reste dans ton navigateur. Le CV n’est transmis temporairement au service qu’après ton accord et uniquement pour préparer le document payé.</span></div>
             </div>
 
             <div className="tool-card">
@@ -243,6 +339,38 @@ export default function Home() {
               </div>
             </div>
             <p className="method-note">Ce pourcentage mesure uniquement la présence de mots-clés repérés. Il ne prédit pas une décision de recrutement et ne remplace pas une relecture humaine.</p>
+            <div className="adaptation-plan">
+              <div className="adaptation-heading">
+                <div><p className="section-index">03 / adapter</p><h2>Des pistes concrètes pour cette offre.</h2></div>
+                <p>Chaque suggestion part du texte fourni. Les critères absents restent à vérifier : CVmatch n’invente ni expérience ni compétence.</p>
+              </div>
+              <div className="adaptation-list">
+                {analysis.adaptations.map((item, index) => (
+                  <article className="adaptation-item" key={item.title}>
+                    <span className="adaptation-number">0{index + 1}</span>
+                    <div><h3>{item.title}</h3>{item.quote && <blockquote>« {item.quote} »</blockquote>}<p>{item.detail}</p></div>
+                    <span className={'adaptation-tag adaptation-tag--' + item.kind}>{item.kind === 'highlight' ? 'Déjà présent' : 'À confirmer'}</span>
+                  </article>
+                ))}
+                {!analysis.adaptations.length && <p className="finding-empty">Aucune adaptation fiable n’a pu être déduite des textes saisis.</p>}
+              </div>
+              <div className="locked-delivery">
+                <div className="locked-icon"><LockKeyhole size={19} /></div>
+                <div><p className="section-index">04 / recevoir</p><h3>Ton CV réorganisé, prêt à télécharger</h3><p>Pour {priceLabel}, les passages les plus pertinents seront placés en premier. Les règles locales conservent ton texte et n’inventent aucune expérience.</p><label className="consent-control"><input type="checkbox" checked={consent} onChange={(event) => setConsent(event.target.checked)} /><span>J’accepte que mon CV et l’offre soient transmis temporairement à CVmatch pour préparer le document après confirmation du paiement.</span></label><small>Le site ne peut pas empêcher une capture d’écran. Le paiement protège l’accès au fichier, pas ce qui est visible après livraison.</small>
+                  {deliveryError && <p className="delivery-error" role="alert">{deliveryError}</p>}
+                  {delivering && <p className="file-status" role="status">{serviceReady ? 'Préparation du paiement ou du document…' : 'Vérification de la configuration…'}</p>}
+                </div>
+                <button className="button button--primary" type="button" onClick={startCheckout} disabled={!serviceReady || !consent || delivering}>{delivering ? 'Un instant…' : `Payer ${priceLabel}`} <LockKeyhole size={16} /></button>
+              </div>
+            </div>
+          </section>
+        )}
+
+        {(delivering || deliveryError || adaptedResume) && (
+          <section className="delivery-result container" id="delivery-result" aria-live="polite">
+            {delivering && <p role="status">Vérification du paiement et préparation du CV…</p>}
+            {deliveryError && <p className="delivery-error" role="alert">{deliveryError}</p>}
+            {adaptedResume && <div className="delivered-card"><div><p className="section-index">Document prêt</p><h2>Ton CV adapté à l’offre est prêt.</h2><p>{adaptedResume.method}</p></div><button className="button button--primary" type="button" onClick={downloadAdaptedResume}>Télécharger mon CV <ArrowUpRight size={17} /></button></div>}
           </section>
         )}
 
@@ -252,15 +380,16 @@ export default function Home() {
             <li><span className="step-number">01</span><FileText size={20} /><div><h3>Importer ou coller</h3><p>PDF, DOCX ou texte brut, puis l’offre visée.</p></div></li>
             <li><span className="step-number">02</span><ScanSearch size={20} /><div><h3>Comparer les critères</h3><p>Le navigateur repère des compétences et mots-clés dans les deux textes.</p></div></li>
             <li><span className="step-number">03</span><Check size={20} /><div><h3>Relire avec discernement</h3><p>Ajoute un critère dans ton CV seulement s’il reflète ton expérience.</p></div></li>
+            <li><span className="step-number">04</span><LockKeyhole size={20} /><div><h3>Recevoir le document adapté</h3><p>Après paiement, récupère une version réorganisée et personnalisée à l’offre.</p></div></li>
           </ol>
         </section>
 
         <section className="privacy-section" id="privacy">
-          <div className="container privacy-content"><LockKeyhole size={21} /><div><h2>Confidentialité et limites</h2><p>Aucune donnée n’est téléversée ni conservée par CVmatch. La comparaison est lexicale : elle peut manquer des synonymes, et un PDF scanné nécessite une transcription manuelle. Vérifie chaque résultat avant de modifier ton CV.</p></div></div>
+          <div className="container privacy-content"><LockKeyhole size={21} /><div><h2>Confidentialité et limites</h2><p>La comparaison gratuite se fait dans ton navigateur. Si tu acceptes la préparation après paiement, le texte du CV et l’offre sont transmis à la fonction CVmatch de Cloudflare pour cette requête ; ils ne sont pas enregistrés dans une base de données par l’application. L’adaptation réorganise les passages et repère les mots partagés : elle peut manquer des synonymes et ne remplace pas une relecture. Un site ne peut pas empêcher les captures d’écran.</p></div></div>
         </section>
       </div>
 
-      <footer className="footer container"><a className="wordmark" href="#main"><span className="wordmark-mark">+</span><span>CVmatch</span></a><p>Comparaison de mots-clés, directement dans ton navigateur.</p><p>© 2026 CVmatch</p></footer>
+      <footer className="footer container"><a className="wordmark" href="#main"><span className="wordmark-mark">+</span><span>CVmatch</span></a><p>Compare gratuitement, adapte et télécharge après paiement.</p><p>© 2026 CVmatch</p></footer>
     </main>
   );
 }

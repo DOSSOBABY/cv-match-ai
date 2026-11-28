@@ -110,6 +110,36 @@ h1{max-width:13ch;margin:0;font-size:clamp(3.8rem,7vw,6.9rem)}
 .privacy-content>svg{color:var(--accent)}
 .privacy-content h2{margin:0 0 .75rem;font-size:1.5rem}
 .privacy-content p{max-width:75ch;margin:0;color:var(--ink-2);font-size:.9rem}
+.adaptation-plan{margin-top:4rem;padding-top:2rem;border-top:1px solid var(--rule)}
+.adaptation-heading{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.8fr);gap:var(--grid-gap);align-items:end;margin-bottom:2rem}
+.adaptation-heading h2{max-width:14ch;margin:0;font-size:clamp(2rem,3vw,3rem)}
+.adaptation-heading>p{max-width:45ch;margin:0 0 .25rem;color:var(--ink-2);font-size:.86rem}
+.adaptation-list{border-top:1px solid var(--rule)}
+.adaptation-item{display:grid;grid-template-columns:2.5rem minmax(0,1fr) auto;gap:1rem;align-items:start;padding:1.5rem 0;border-bottom:1px solid var(--rule)}
+.adaptation-number{color:var(--muted);font-size:.75rem;font-variant-numeric:tabular-nums}
+.adaptation-item h3{margin:0 0 .55rem;font-size:1.2rem;letter-spacing:-.03em}
+.adaptation-item p{max-width:65ch;margin:0;color:var(--ink-2);font-size:.85rem}
+.adaptation-item blockquote{max-width:65ch;margin:.5rem 0 .75rem;padding-left:.8rem;border-left:2px solid var(--accent);color:var(--ink);font-size:.85rem}
+.adaptation-tag{padding:.25rem .6rem;border:1px solid var(--rule-2);border-radius:var(--pill);color:var(--muted);font-size:.68rem;white-space:nowrap}
+.adaptation-tag--highlight{border-color:color-mix(in oklab,var(--accent) 45%,var(--rule));color:var(--accent)}
+.adaptation-tag--verify{border-color:color-mix(in oklab,var(--danger) 45%,var(--rule));color:var(--danger)}
+.locked-delivery{display:grid;grid-template-columns:2.5rem minmax(0,1fr) auto;gap:1.1rem;align-items:center;margin-top:2rem;padding:1.5rem;background:var(--paper-2);border:1px solid var(--rule-2)}
+.locked-icon{display:grid;width:2.5rem;height:2.5rem;place-items:center;border:1px solid var(--rule-2);border-radius:50%;color:var(--accent)}
+.locked-delivery .section-index{margin-bottom:.5rem}
+.locked-delivery h3{margin:0 0 .5rem;font-size:1.35rem}
+.locked-delivery p:not(.section-index){max-width:65ch;margin:0 0 .5rem;color:var(--ink-2);font-size:.82rem}
+.locked-delivery small{color:var(--muted);font-size:.72rem}
+.locked-delivery .button{grid-column:3;grid-row:1;align-self:center}
+.consent-control{display:flex;align-items:flex-start;gap:.65rem;margin:.9rem 0;color:var(--ink-2);font-size:.76rem;line-height:1.5;cursor:pointer}
+.consent-control input{flex:0 0 auto;margin:.25rem 0 0;accent-color:var(--accent)}
+.consent-control input:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.delivery-error{color:var(--danger);font-size:.82rem}
+.delivery-result{padding-block:2rem 5rem}
+.delivered-card{display:flex;align-items:center;justify-content:space-between;gap:2rem;padding:1.5rem;background:var(--paper-2);border:1px solid var(--accent)}
+.delivered-card h2{margin:0 0 .75rem;font-size:clamp(1.8rem,3vw,2.8rem)}
+.delivered-card p:not(.section-index){max-width:60ch;margin:0;color:var(--ink-2);font-size:.84rem}
+.delivered-card .section-index{margin-bottom:.6rem;color:var(--accent)}
 @media(max-width:800px){.stage-flow{grid-template-columns:repeat(3,minmax(0,1fr))}}
-@media(max-width:520px){.stage-flow{grid-template-columns:minmax(0,1fr);gap:.5rem}.stage-entry{padding:.75rem 0 .75rem 1rem}.stage-entry span{font-size:.9rem}.stage-entry small{margin-top:-.5rem}.upload-formats{width:100%}.text-field textarea{min-height:150px}.privacy-section{padding-block:3rem}}
+@media(max-width:800px){.adaptation-heading{grid-template-columns:minmax(0,1fr)}.locked-delivery{grid-template-columns:2.5rem minmax(0,1fr)}.locked-delivery .button{grid-column:2;grid-row:auto;justify-self:start}.delivered-card{align-items:flex-start;flex-direction:column}}
+@media(max-width:520px){.stage-flow{grid-template-columns:minmax(0,1fr);gap:.5rem}.stage-entry{padding:.75rem 0 .75rem 1rem}.stage-entry span{font-size:.9rem}.stage-entry small{margin-top:-.5rem}.upload-formats{width:100%}.text-field textarea{min-height:150px}.privacy-section{padding-block:3rem}.adaptation-item{grid-template-columns:1.5rem minmax(0,1fr)}.adaptation-tag{grid-column:2;justify-self:start}.locked-delivery{grid-template-columns:2rem minmax(0,1fr);gap:.75rem;padding:1rem}.locked-icon{width:2rem;height:2rem}.locked-delivery .button{grid-column:1/-1;justify-self:stretch}}
 
